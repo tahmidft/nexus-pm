@@ -292,7 +292,7 @@ Key env (see `.env.example` / `render.yaml`):
 - `CORS_ORIGIN` — include the Vercel origin
 - Start command: `node api/dist/main.js`
 
-Free Render tiers cold-start in ~30–60s after idle; wake `/api/health` first if login hangs.
+Free Render tiers cold-start in ~30–60s after idle. A GitHub Actions [Keep Alive](.github/workflows/keep-alive.yml) workflow pings `/api/health` every 10 minutes (~144 req/day) to reduce sleep; if login still hangs, hit `/api/health` once first.
 
 `main` is protected by a GitHub **ruleset** (PR required, no force-push, no branch deletion).
 
