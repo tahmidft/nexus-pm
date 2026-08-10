@@ -1,8 +1,10 @@
 name: Keep Alive
 
+# Pings the Render free-tier API so it does not sleep between demos.
+# ~144 requests/day — well under any rate limit; /api/health is cheap.
 on:
   schedule:
-    # Every 10 minutes
+    # Every 10 minutes (GitHub may delay a few minutes under load)
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
@@ -12,10 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping /api/health
-        if: ${{ secrets.RENDER_API_URL != '' }}
+        env:
+          # Optional override; defaults to the public demo API host
+          RENDER_API_URL: ${{ secrets.RENDER_API_URL }}
         run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${{ secrets.RENDER_API_URL }}/api/health")
-          echo "Health check status: $STATUS"
-          if [ "$STATUS" != "200" ]; then
-            echo "Warning: health check returned $STATUS"
-          fi
+          set -euo pipefail
+          API_BASE="${RENDER_API_URL:-https://enterprise-task-manager-api.onrender.com}"
+          URL="${API_BASE%/}/api/health"
+          echo "Pinging $URL"
+          # Free Render cold starts can take ~60s; allow headroom
+          STATUS=$(curl -sS -o /tmp/health.json -w "%{http_code}" \
+            --connect-timeout 30 --max-time 120 "$URL")
+          echo "HTTP $STATUS — $(cat /tmp/health.json)"
+          test "$STATUS" = "200"
